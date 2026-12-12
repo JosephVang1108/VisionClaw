@@ -92,21 +92,23 @@ jobs:
             echo "No GEMINI_API_KEY secret; enter the key in the app's Settings instead."
           fi
 
-      - name: Build and sign (archive)
+      - name: Build (archive)
         working-directory: ${{ env.APP_DIR }}
         run: |
           set -o pipefail
+          # Build without signing. A development signature would need an iPhone
+          # registered on the Apple account; the upload step below signs the app
+          # for TestFlight instead, which needs no registered device.
           xcodebuild archive \
             -project CameraAccess.xcodeproj \
             -scheme CameraAccess \
             -configuration Release \
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/VisionClaw.xcarchive" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$ASC_KEY_PATH" \
-            -authenticationKeyID "$ASC_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            2>&1 | tee "$RUNNER_TEMP/archive.log" | grep -E "error|warning: .*sign|ARCHIVE|BUILD|Signing|Provisioning" || true
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            2>&1 | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|ARCHIVE|BUILD" || true
           test -d "$RUNNER_TEMP/VisionClaw.xcarchive"
 
       - name: Upload to TestFlight
